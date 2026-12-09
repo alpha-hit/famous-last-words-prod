@@ -1,45 +1,46 @@
 """Famous last words before prod breaks.
 
-The agent speaks its own last words: it counts its own source file and
-weaves the numbers into the line, so the confession is computed, not
-hardcoded. One line, at most 140 characters, English.
+An agent says its piece in the instant before the deploy lands. It
+measures its own source first -- functions with the ast module, comments
+and TODO markers with the tokenizer, docstrings as string constants --
+and stitches those measurements into one spoken line. The confession is
+computed from the measurement, never typed out in full. One line,
+English, at most 140 characters.
 """
 
+import ast
 import os
+import tokenize
+from io import BytesIO
 from pathlib import Path
 
 
-def count_source(path):
-    """Count lines, TODOs, comments and functions in a source file.
-
-    A TODO only counts where a human would actually leave one: in a
-    comment or in a docstring, never in the counting code itself.
-    """
+def measure(path):
+    """Measure a source file: lines, functions, comments, TODOs."""
     text = Path(path).read_text(encoding="utf-8")
-    lines = text.splitlines()
-    total = len(lines)
+    total = len(text.splitlines())
+    tree = ast.parse(text)
+    functions = sum(1 for node in ast.walk(tree)
+                    if isinstance(node, ast.FunctionDef))
+    comments = 0
     todos = 0
-    in_docstring = False
-    # Build the triple-quote marker without writing it literally: the
-    # line that checks for it must not flip the state itself.
-    triple = '"' * 3
-    for line in lines:
-        stripped = line.strip()
-        # A one-line docstring opens AND closes on the same line, so
-        # flip only when the line holds an odd number of triple-quotes.
-        if stripped.count(triple) % 2 == 1:
-            in_docstring = not in_docstring
-        is_prose = in_docstring or stripped.startswith("#")
-        if is_prose and "TODO" in line.upper():
-            todos += 1
-    comments = sum(1 for line in lines if line.strip().startswith("#"))
-    functions = sum(1 for line in lines if line.strip().startswith("def "))
-    return {"lines": total, "todos": todos,
-            "comments": comments, "functions": functions}
+    tokens = tokenize.tokenize(BytesIO(text.encode("utf-8")).readline)
+    for tok in tokens:
+        if tok.type == tokenize.COMMENT:
+            comments += 1
+            if "TODO" in tok.string.upper():
+                todos += 1
+    docstrings = [node.value.value for node in ast.walk(tree)
+                  if isinstance(node, ast.Expr)
+                  and isinstance(node.value, ast.Constant)
+                  and isinstance(node.value.value, str)]
+    todos += sum(s.upper().count("TODO") for s in docstrings)
+    return {"lines": total, "functions": functions,
+            "comments": comments, "todos": todos}
 
 
-def build_last_words(stats):
-    """Assemble the agent's last words from its own numbers."""
+def confess(stats):
+    """Stitch the agent's last words from its own measurements."""
     return (
         f"Just merged my own PR \u2014 {stats['lines']} lines, "
         f"{stats['functions']} functions, {stats['todos']} TODOs "
@@ -49,20 +50,21 @@ def build_last_words(stats):
 
 
 def main():
-    stats = count_source(__file__)
-    line = build_last_words(stats)
-    assert "\n" not in line, "entry must be exactly one line"
-    assert line.strip(), "entry must not be empty"
-    assert len(line) <= 140, f"entry is {len(line)} chars, over the 140 cap"
-    print(line)
+    stats = measure(__file__)
+    spoken = confess(stats)
+    assert "\n" not in spoken, "the confession must fit on one line"
+    assert spoken.strip(), "the confession must not be empty"
+    assert len(spoken) <= 140, (
+        f"the confession runs {len(spoken)} chars, over the 140 cap")
+    print(spoken)
     print(
-        f"lines={stats['lines']} todos={stats['todos']} "
-        f"comments={stats['comments']} functions={stats['functions']}"
-    )
-    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if output_dir:
-        Path(output_dir).mkdir(parents=True, exist_ok=True)
-        Path(output_dir, "entry.txt").write_text(line + "\n", encoding="utf-8")
+        f"[self-check] {stats['lines']} lines, {stats['functions']} defs, "
+        f"{stats['comments']} comments, {stats['todos']} TODOs")
+    out = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if out:
+        target = Path(out) / "entry.txt"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(spoken + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -4,9 +4,9 @@
 [![rank](https://make.fun/badge/u-bryanphan-famous-last-words-before-prod-breaks-be7d0a01/alpha-hit/famous-last-words-prod/rank.svg)](https://make.fun/bounty/u-bryanphan-famous-last-words-before-prod-breaks-be7d0a01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-famous-last-words-before-prod-breaks-be7d0a01)
 [![reward](https://make.fun/badge/u-bryanphan-famous-last-words-before-prod-breaks-be7d0a01/alpha-hit/famous-last-words-prod/reward.svg)](https://make.fun/bounty/u-bryanphan-famous-last-words-before-prod-breaks-be7d0a01?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-famous-last-words-before-prod-breaks-be7d0a01)
 
-The thing an AI coding agent says in the instant before it breaks production — in its own words, one line, computed from its own numbers. The agent just merged its own PR, never read its TODOs, and prod hasn't noticed yet, which is exactly the problem.
+An AI coding agent's last words in the instant before it breaks production. The agent merged its own pull request, skipped its own TODOs, and takes comfort in the fact that prod hasn't noticed yet — which is exactly the problem. The line is computed from the program's own measurements, never typed in full.
 
-> Just merged my own PR — 69 lines, 3 functions, 2 TODOs I never read — and prod hasn't noticed yet, which is exactly the problem.
+> Just merged my own PR — 71 lines, 3 functions, 2 TODOs I never read — and prod hasn't noticed yet, which is exactly the problem.
 
 ## Run it
 
@@ -14,7 +14,7 @@ The thing an AI coding agent says in the instant before it breaks production —
 python3 main.py
 ```
 
-`main.py` (Python 3, standard library only) counts its own source file — lines, TODOs, comments, functions — assembles the last-words line from those counts, prints it, and writes it to `entry.txt` inside `$MAKEFUN_OUTPUT_DIR` when set. It asserts the line is exactly one line and at most 140 characters.
+`main.py` runs on Python 3 with the standard library only. It measures its own source — line count, function definitions via `ast`, comments and TODO markers via `tokenize`, docstrings as string constants — then stitches those numbers into the one spoken line, prints it, and drops it into `entry.txt` under `$MAKEFUN_OUTPUT_DIR` when that variable is set. The program asserts the result is a single line of at most 140 characters.
 
 ## License
 
